@@ -24,12 +24,12 @@ APP_DIR = Path(__file__).parent.resolve()
 HYPERSPACE_ROOT = APP_DIR.parent
 HYPERVISOR_DIR = HYPERSPACE_ROOT / ".hypervisor"
 ICON_FILE = APP_DIR / "assets" / "hyperbridge.ico"
-APP_USER_MODEL_ID = "Hyper.Hyperbridge"
 WINDOW_TITLE = "Hyperbridge"
 
 sys.path.insert(0, str(HYPERSPACE_ROOT / ".hyperkit" / "python"))
 from hyper_logging import setup_logger  # noqa: E402
 from window_chrome import apply_window_chrome  # noqa: E402
+import run_state  # noqa: E402
 from palette import GRADIENT_MAPS, build_palette_oklch  # noqa: E402
 
 logger = setup_logger("hyperbridge")
@@ -1083,13 +1083,7 @@ def _watch_drops(window, api):
 
 def main():
     logger.info("hyperbridge starting")
-    try:
-        import ctypes
-
-        # A distinct taskbar identity so the pinned shortcut and the running window share one icon.
-        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
-    except Exception:  # noqa: BLE001 - cosmetic; the app runs without it
-        logger.warning("could not set the taskbar identity")
+    run_state.set_app_id("hyperbridge")
     conn = db.init_library()
     conn.close()
     capture.Worker(screenshotter=screenshot.capture_page).start()
@@ -1113,6 +1107,7 @@ def main():
         maximized=True,
         background_color="#000000",
     )
+    run_state.register("hyperbridge", window, logger)
 
     def on_start():
         time.sleep(0.5)

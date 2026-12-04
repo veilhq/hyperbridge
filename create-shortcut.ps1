@@ -1,12 +1,11 @@
-# Creates the Hyperbridge desktop shortcut (no console window) and stamps its
+# Creates Hyperbridge.lnk next to this script (no console window) and stamps its
 # AppUserModelID so a pinned taskbar icon matches the running window's identity;
 # the app sets the same ID at startup. Paths derive from this script's location.
 # Usage: powershell -ExecutionPolicy Bypass -File create-shortcut.ps1
 $appDir = $PSScriptRoot
 $pythonw = (Get-Command pythonw -ErrorAction Stop).Source
 $ws = New-Object -ComObject WScript.Shell
-$desktop = [System.Environment]::GetFolderPath("Desktop")
-$lnk = Join-Path $desktop "Hyperbridge.lnk"
+$lnk = Join-Path $appDir "Hyperbridge.lnk"
 $sc = $ws.CreateShortcut($lnk)
 $sc.TargetPath = $pythonw
 $sc.Arguments = "`"$(Join-Path $appDir 'hyperbridge.py')`""
