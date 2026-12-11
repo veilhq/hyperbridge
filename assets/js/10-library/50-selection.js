@@ -173,9 +173,36 @@
     });
   }
 
+  // A set's menu label; a subset reads as "Parent / Subset".
+  function setLabel(item) {
+    var parent = item.parent_id && setsCache.filter(function (other) { return other.id === item.parent_id; })[0];
+    return escapeHtml(parent ? parent.name + " / " + item.name : item.name);
+  }
+
+  // Moves entries within the open set's family: to a subset, or back to the parent's Unsorted.
+  function moveMenuItem(ids) {
+    var open = setsCache.filter(function (item) { return item.id === state.setId; })[0];
+    if (!open) return null;
+    var rootId = open.parent_id || open.id;
+    var family = setsCache.filter(function (item) { return item.parent_id === rootId; });
+    if (!family.length) return null;
+    var targets = [{ id: rootId, label: "Unsorted" }].concat(family.map(function (item) { return { id: item.id, label: escapeHtml(item.name) }; }));
+    return { label: "Move to", children: targets.filter(function (target) { return target.id !== open.id || state.unsorted; }).map(function (target) {
+      return { label: target.label, action: function () {
+        var bridge = api();
+        Promise.resolve(bridge.move_entries(ids, target.id)).catch(function () { return 0; }).then(function (count) {
+          toast(count ? "success" : "error", count ? "Moved " + count + "." : "Could not move.");
+          clearSelection();
+          load(true);
+          changed();
+        });
+      } };
+    }) };
+  }
+
   function setMenuItems() {
     return setsCache.map(function (item) {
-      return { label: escapeHtml(item.name), action: function () {
+      return { label: setLabel(item), action: function () {
         if (candidates && candidates.trail) acceptTrail(item.id);
         else if (candidates && candidates.feed) acceptFeed(item.id);
         else bulkPlace(item);
@@ -193,6 +220,8 @@
     var board = window.HbBoards && window.HbBoards.menuItem(selectedIds(), clearSelection);
     if (board) items.push(board);
     if (window.HbTagPick) items.push({ label: "Tags", children: tagMenuItems() });
+    var move = moveMenuItem(selectedIds());
+    if (move) items.push(move);
     if (state.setId) items.push({ label: "Remove from set", action: bulkRemove });
     items.push({ label: "Download", action: bulkSave });
     items.push({ label: "Re-capture at full size", action: bulkRecapture });
@@ -288,7 +317,7 @@
         items.push({
           label: "Add to set",
           children: setsCache.map(function (item) {
-            return { label: escapeHtml(item.name), action: function () { placeIn(id, item); } };
+            return { label: setLabel(item), action: function () { placeIn(id, item); } };
           }),
         });
       }
@@ -305,8 +334,10 @@
             }).catch(function () { toast("error", "Could not change the cover."); });
           } });
         }
+        var moveOne = moveMenuItem([id]);
+        if (moveOne) items.push(moveOne);
         items.push({ label: "Remove from set", action: function () {
-          Promise.resolve(bridge.remove_entry(id, state.setId)).then(function () { load(true); changed(); });
+          Promise.resolve(bridge.remove_entries([id], state.setId)).then(function () { load(true); changed(); });
         } });
       }
       items.push({ separator: true });

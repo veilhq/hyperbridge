@@ -21,6 +21,8 @@ var selectedId = null;
 var feedOpen = false;
 // Whether the library shows only entries in no set.
 var unsortedOpen = false;
+// Whether the open set shows only its own entries that are in none of its subsets.
+var subsetUnsorted = false;
 var LATEST_FIRST_POLL_MS = 60 * 1000;
 var LATEST_POLL_MS = 30 * 60 * 1000;
 var browsing = false;
@@ -67,6 +69,19 @@ function setById(id) {
 }
 
 function selectedSet() { return setById(selectedId); }
+
+function topSets() {
+  return sets.filter(function (item) { return !item.parent_id; });
+}
+
+function subsetsOf(id) {
+  return sets.filter(function (item) { return item.parent_id === id; });
+}
+
+// The top-level set a set belongs to: its parent, or itself.
+function familyRoot(item) {
+  return item && item.parent_id ? setById(item.parent_id) || item : item;
+}
 
 function pinnedSets() {
   return sets.filter(function (item) { return item.pinned; });

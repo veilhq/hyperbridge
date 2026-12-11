@@ -23,6 +23,7 @@ _FIELDS = (
 
 
 _EDITED = ("title", "description", "creator", "publisher", "type", "year", "manual_fields")
+_PARENT_UID = "(SELECT p.uid FROM sets p WHERE p.id = s.parent_id) AS parent"
 
 
 class TransferError(Exception):
@@ -81,7 +82,7 @@ def export_library(conn, dest, only_uids=None) -> dict:
     ]
     included = {record["uid"] for record in entries}
     sets = []
-    for row in conn.execute("SELECT id, uid, name, description, tags, cover_uid, created_at, updated_at FROM sets ORDER BY id"):
+    for row in conn.execute(f"SELECT id, uid, name, description, tags, cover_uid, {_PARENT_UID}, created_at, updated_at FROM sets s ORDER BY id"):
         placed = [
             item for item in conn.execute(
                 "SELECT e.uid, se.placed_at FROM set_entries se JOIN entries e ON e.id = se.entry_id"
@@ -91,7 +92,7 @@ def export_library(conn, dest, only_uids=None) -> dict:
         if only_uids is not None and not placed:
             continue
         sets.append({"uid": row["uid"], "name": row["name"], "description": row["description"], "tags": set_store.parse_tags(row["tags"]),
-                     "cover": row["cover_uid"], "created_at": row["created_at"],
+                     "cover": row["cover_uid"], "parent": row["parent"], "created_at": row["created_at"],
                      "updated_at": row["updated_at"],
                      "entries": [{"uid": item["uid"], "placed_at": item["placed_at"]} for item in placed]})
     followed = [
@@ -275,9 +276,9 @@ def _apply_edits(conn, entry_id: int, record: dict, set_ids: set) -> bool:
 
 
 def list_set_heads(conn) -> list[dict]:
-    """Return every set's id, name, description, tags, cover entry id and last edit time, for telling another library how its sets differ."""
-    return [dict(row, tags=set_store.parse_tags(row["tags"]))
-            for row in conn.execute("SELECT uid, name, description, tags, cover_uid AS cover, created_at, updated_at FROM sets ORDER BY id")]
+    """Return every set's id, name, description, tags, cover entry id, parent set id and last edit time, for telling another library how its sets differ."""
+    return [dict(row, tags=set_store.parse_tags(row["tags"])) for row in conn.execute(
+        f"SELECT uid, name, description, tags, cover_uid AS cover, {_PARENT_UID}, created_at, updated_at FROM sets s ORDER BY id")]
 
 
 def list_set_deletions(conn) -> list[dict]:
@@ -317,7 +318,7 @@ def _merge_set_heads(conn, sets: list, update=False) -> list:
 def _merge_heads(conn, sets: list, update: bool) -> list:
     """Match sets by id (or by name when this library has not seen the id), create the missing, rename the older."""
     gone = {row[0]: row[1] for row in conn.execute("SELECT uid, deleted_at FROM set_deletions")}
-    merged = []
+    merged, parents = [], []
     for item in sets:
         if not isinstance(item, dict):
             continue
@@ -340,6 +341,7 @@ def _merge_heads(conn, sets: list, update: bool) -> list:
             fields = (uid or storage.new_uid(), name, str(item.get("description", "")), json.dumps(set_store.clean_tags(item.get("tags"))), cover, created, stamp)
             set_id = conn.execute("INSERT INTO sets (uid, name, description, tags, cover_uid, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)", fields).lastrowid
             conn.execute("DELETE FROM set_deletions WHERE uid = ?", (fields[0],))
+            parents.append((set_id, item.get("parent")))
             changed = True
         else:
             set_id = row["id"]
@@ -352,8 +354,14 @@ def _merge_heads(conn, sets: list, update: bool) -> list:
                     conn.execute("UPDATE sets SET tags = ? WHERE id = ?", (json.dumps(set_store.clean_tags(item.get("tags"))), set_id))
                 if "cover" in item:
                     conn.execute("UPDATE sets SET cover_uid = ? WHERE id = ?", (cover, set_id))
+                if "parent" in item:
+                    parents.append((set_id, item.get("parent")))
                 changed = True
         merged.append((item, set_id, changed))
+    for set_id, parent in parents:
+        conn.execute("UPDATE sets SET parent_id = (SELECT p.id FROM sets p WHERE p.uid = ? AND p.parent_id IS NULL AND p.id != ?)"
+                     " WHERE id = ? AND NOT EXISTS (SELECT 1 FROM sets child WHERE child.parent_id = ?)",
+                     (str(parent or ""), set_id, set_id, set_id))
     return merged
 
 

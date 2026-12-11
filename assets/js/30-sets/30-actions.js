@@ -31,6 +31,7 @@ function startHeadEdit(id) {
     select(id);
     var form = $("#set-head-form");
     form.setAttribute("data-form", id);
+    form.elements.name.placeholder = "Set name";
     form.elements.name.value = item.name;
     form.elements.description.value = item.description || "";
     form.elements.tags.value = (item.tags || []).join(", ");
@@ -38,6 +39,20 @@ function startHeadEdit(id) {
     renderHead();
     form.elements.name.focus();
     form.elements.name.select();
+  });
+}
+
+// Opens a top-level set and turns its header into an empty form for a new subset of it.
+function startSubsetNew(rootId) {
+  navigateIf(familyRoot(selectedSet()) !== setById(rootId) || feedOpen || browsing || settingsOpen(), function () {
+    if (familyRoot(selectedSet()) !== setById(rootId)) select(rootId);
+    var form = $("#set-head-form");
+    form.setAttribute("data-form", "sub:" + rootId);
+    form.reset();
+    form.elements.name.placeholder = "Subset name";
+    headEditing = true;
+    renderHead();
+    form.elements.name.focus();
   });
 }
 
@@ -58,8 +73,9 @@ function saveForm(form) {
     return;
   }
   var target = form.getAttribute("data-form");
-  var creating = target === "new";
-  var call = creating ? bridge.create_set(name, description, tags) : bridge.rename_set(Number(target), name, description, tags);
+  var parentId = target.indexOf("sub:") === 0 ? Number(target.slice(4)) : null;
+  var creating = target === "new" || parentId !== null;
+  var call = creating ? bridge.create_set(name, description, tags, parentId) : bridge.rename_set(Number(target), name, description, tags);
   Promise.resolve(call).then(function (result) {
     if (!result || !result.ok) {
       toast("error", result && result.error ? result.error : "Could not save.");
@@ -153,6 +169,7 @@ function setupMenus() {
       { label: "Find similar", action: function () { findSimilar(item.id); } },
       { label: item.pinned ? "Unpin from tabs" : "Pin to tabs", action: function () { togglePin(item.id); } },
       { label: "Edit", action: function () { startEdit(item.id); } },
+      { label: "New subset", action: function () { startSubsetNew(item.id); } },
     ];
     if (item.cover_entry_id) items.push({ label: "Use newest image as cover", action: function () { resetCover(item.id); } });
     return items.concat([
@@ -178,6 +195,7 @@ function setupMenus() {
     if (!item || headEditing) return [];
     return [
       { label: "Edit", action: function () { startHeadEdit(item.id); } },
+      { label: "New subset", action: function () { startSubsetNew(familyRoot(item).id); } },
       { label: "Find similar", action: function () { findSimilar(item.id); } },
       { label: item.pinned ? "Unpin from tabs" : "Pin to tabs", action: function () { togglePin(item.id); } },
       { label: "Delete", action: function () { deleteSet(item); } },

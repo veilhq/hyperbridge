@@ -90,10 +90,10 @@ def _describe(tags, collection, creator, title, origin="") -> dict:
 
 def _set_rows(conn, set_id):
     return conn.execute(
-        "SELECT e.id, e.title, e.creator, e.collection, e.source_url,"
+        "SELECT DISTINCT e.id, e.title, e.creator, e.collection, e.source_url,"
         " (SELECT group_concat(t.name, char(31)) FROM entry_tags et JOIN tags t ON t.id = et.tag_id WHERE et.entry_id = e.id) AS tags,"
         " (SELECT o.channel_title FROM entry_origins o WHERE o.entry_id = e.id) AS origin"
-        " FROM set_entries se JOIN entries e ON e.id = se.entry_id WHERE se.set_id = ?", (int(set_id),)).fetchall()
+        f" FROM set_entries se JOIN entries e ON e.id = se.entry_id WHERE se.set_id IN {set_store.FAMILY}", (int(set_id),)).fetchall()
 
 
 def set_tags(conn, set_id) -> list:

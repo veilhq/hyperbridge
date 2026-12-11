@@ -229,7 +229,8 @@ class HyperbridgeAPI:
         """Return a page of entries, newest first unless order is color, oldest, title, source or random; filtered by text, set, tag and color, and optionally grouped.
 
         known lists entry ids whose thumbnails the caller already holds; those entries come back with keep set and no thumb.
-        seed fixes the random order so every page of one shuffle agrees. unsorted keeps only entries in no set.
+        seed fixes the random order so every page of one shuffle agrees. A set includes its subsets' entries.
+        unsorted keeps only entries in no set or, with a set, the set's own entries that are in none of its subsets.
         """
         offset = max(0, int(offset or 0))
         limit = min(_MAX_PAGE, max(1, int(limit or 60)))
@@ -241,8 +242,12 @@ class HyperbridgeAPI:
         if match:
             clauses.append("e.id IN (SELECT rowid FROM entries_fts WHERE entries_fts MATCH ?)")
             params.append(match)
-        if set_id:
-            clauses.append("e.id IN (SELECT entry_id FROM set_entries WHERE set_id = ?)")
+        if set_id and unsorted:
+            clauses.append("e.id IN (SELECT entry_id FROM set_entries WHERE set_id = ?)"
+                           " AND e.id NOT IN (SELECT se.entry_id FROM set_entries se JOIN sets s ON s.id = se.set_id WHERE s.parent_id = ?)")
+            params += [int(set_id), int(set_id)]
+        elif set_id:
+            clauses.append(f"e.id IN (SELECT entry_id FROM set_entries WHERE set_id IN {sets.FAMILY})")
             params.append(int(set_id))
         elif unsorted:
             clauses.append("NOT EXISTS (SELECT 1 FROM set_entries se WHERE se.entry_id = e.id)")
@@ -617,9 +622,9 @@ class HyperbridgeAPI:
         """Pin or unpin a set as a tab."""
         return sets.set_pinned(int(set_id), bool(pinned))
 
-    def create_set(self, name: str, description: str = "", tags=None) -> dict:
-        """Create a set, with optional tags for Find similar."""
-        return sets.create_set(name, description, tags)
+    def create_set(self, name: str, description: str = "", tags=None, parent_id: int | None = None) -> dict:
+        """Create a set, with optional tags for Find similar, or a subset of the top-level set parent_id."""
+        return sets.create_set(name, description, tags, int(parent_id) if parent_id else None)
 
     def rename_set(self, set_id: int, name: str, description: str | None = None, tags=None) -> dict:
         """Rename a set and optionally replace its description and tags."""
@@ -649,8 +654,16 @@ class HyperbridgeAPI:
             logger.warning("place_entries failed: %s", err)
             return 0
 
+    def move_entries(self, entry_ids: list, set_id: int) -> int:
+        """Sort entries into a subset, or back to its parent's unsorted pile, and return how many are in it."""
+        try:
+            return sets.move_many([int(item) for item in list(entry_ids or [])[:_MAX_BULK]], int(set_id))
+        except Exception as err:
+            logger.warning("move_entries failed: %s", err)
+            return 0
+
     def remove_entries(self, entry_ids: list, set_id: int) -> int:
-        """Take entries out of a set in one transaction and return how many were removed."""
+        """Take entries out of a set and its subsets in one transaction and return how many were removed."""
         try:
             return sets.remove_many([int(item) for item in list(entry_ids or [])[:_MAX_BULK]], int(set_id))
         except Exception as err:

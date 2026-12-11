@@ -20,15 +20,17 @@ function markTab(button, active) {
   else button.removeAttribute("aria-current");
 }
 
-// Redraws the set cards below the fixed ones (every set until one is pinned, plus the open set when it is not pinned) and marks the active tab.
+// Redraws the set cards below the fixed ones (every top-level set until one is pinned, plus the open set's family when it is not pinned) and marks the active tab.
 function renderTabs() {
   var open = selectedSet();
+  var root = familyRoot(open);
   var away = browsing || boardsOpen();
   var shown = pinnedSets();
-  if (!shown.length) shown = sets.slice();
-  if (open && shown.indexOf(open) < 0) shown = shown.concat([open]);
+  if (!shown.length) shown = topSets();
+  if (open && shown.indexOf(open) < 0 && shown.indexOf(root) < 0) shown = shown.concat([root]);
+  var marked = shown.indexOf(open) >= 0 ? selectedId : root && root.id;
   $("#sets-list").innerHTML = shown.map(function (item) {
-    var active = !away && item.id === selectedId;
+    var active = !away && item.id === marked;
     return '<button class="content-card sets-tab sets-tab-set' + (active ? " content-card-active" : "") + '" type="button" data-set="' + item.id + '"' +
       (active ? ' aria-current="true"' : "") + ">" + '<span class="sets-tab-head"><span class="sets-tab-name">' + esc(item.name) + '</span><span class="sets-tab-count">' + item.count + "</span></span>" +
       (item.description ? '<span class="sets-tab-desc">' + esc(item.description) + "</span>" : "") + "</button>";
@@ -38,7 +40,25 @@ function renderTabs() {
   markTab($("#sets-all"), selectedId === null && !feedOpen && !unsortedOpen && !away);
   markTab($("#sets-unsorted"), unsortedOpen && !away);
   markTab($("#sets-browse"), browsing && !boardsOpen());
-  $("#sets-count").textContent = sets.length;
+  $("#sets-count").textContent = topSets().length;
+}
+
+function subsetChip(key, label, count, pressed) {
+  return '<button class="status-chip status-chip-outlined-muted set-head-subset" type="button" data-subset="' + key + '" aria-pressed="' + pressed + '">' +
+    esc(label) + (count === null ? "" : " " + count) + "</button>";
+}
+
+// Shows the open set's family as chips: All, Unsorted and each subset, then the chip that adds a subset.
+function renderSubsets(current) {
+  var root = familyRoot(current);
+  var children = subsetsOf(root.id);
+  var row = $("#set-head-subsets");
+  var chips = children.length ? [
+    subsetChip(root.id, "All", root.count, selectedId === root.id && !subsetUnsorted),
+    subsetChip("unsorted", "Unsorted", root.unsorted, subsetUnsorted),
+  ].concat(children.map(function (item) { return subsetChip(item.id, item.name, item.count, selectedId === item.id); })) : [];
+  row.innerHTML = chips.concat([subsetChip("new", "+ Subset", null, false)]).join("");
+  row.hidden = headEditing;
 }
 
 // Shows the open set's title, description, size, tags and pin at the top of the library.
@@ -58,6 +78,7 @@ function renderHead() {
     return '<li class="status-chip status-chip-outlined-muted">' + esc(tag) + "</li>";
   }).join("");
   tags.hidden = headEditing || !tags.children.length;
+  renderSubsets(current);
   $("#set-head-title").hidden = headEditing;
   $("#set-head-meta").hidden = headEditing;
   $("#set-head-form").hidden = !headEditing;
@@ -120,11 +141,12 @@ function openBrowse() {
 
 // Opens a set (null for All) in the library, telling the grid when the filter changed.
 function select(id) {
-  navigateIf(id !== selectedId || feedOpen || unsortedOpen || browsing || settingsOpen(), function () {
-    var changed = id !== selectedId || feedOpen || unsortedOpen || settingsOpen();
+  navigateIf(id !== selectedId || feedOpen || unsortedOpen || subsetUnsorted || browsing || settingsOpen(), function () {
+    var changed = id !== selectedId || feedOpen || unsortedOpen || subsetUnsorted || settingsOpen();
     if (id !== selectedId) headEditing = false;
     feedOpen = false;
     unsortedOpen = false;
+    subsetUnsorted = false;
     selectedId = id;
     setBrowsing(false);
     if (changed) announce("hyperbridge:filter", { setId: id });
@@ -138,9 +160,22 @@ function openUnsorted() {
     headEditing = false;
     feedOpen = false;
     unsortedOpen = true;
+    subsetUnsorted = false;
     selectedId = null;
     setBrowsing(false);
     if (changed) announce("hyperbridge:filter", { setId: null, unsorted: true });
+  });
+}
+
+// Opens a top-level set filtered to its own entries that are in none of its subsets.
+function openSubsetUnsorted(rootId) {
+  navigateIf(!subsetUnsorted || rootId !== selectedId || browsing || settingsOpen(), function () {
+    feedOpen = false;
+    unsortedOpen = false;
+    subsetUnsorted = true;
+    selectedId = rootId;
+    setBrowsing(false);
+    announce("hyperbridge:filter", { setId: rootId, unsorted: true });
   });
 }
 
@@ -151,6 +186,7 @@ function openFeedView(view) {
     headEditing = false;
     feedOpen = view;
     unsortedOpen = false;
+    subsetUnsorted = false;
     selectedId = null;
     setBrowsing(false);
     if (view === "latest") paintLatestCount(0);

@@ -270,6 +270,17 @@ class SetSyncTests(TransferCase):
         transfer.merge_set_heads(self.conn, transfer.list_set_heads(self.laptop_conn), update=True)
         self.assertEqual(self.conn.execute("SELECT cover_uid FROM sets").fetchone()[0], "")
 
+    def test_a_subset_travels_under_its_parent(self):
+        parent_id, parent_uid = self.laptop_conn.execute("SELECT id, uid FROM sets").fetchone()
+        self.laptop_conn.execute("INSERT INTO sets (uid, name, parent_id, created_at, updated_at) VALUES (?, 'Blue', ?, '2999', '2999')",
+                                 ("b" * 32, parent_id))
+        transfer.merge_set_heads(self.conn, transfer.list_set_heads(self.laptop_conn), update=True)
+        row = self.conn.execute("SELECT p.uid FROM sets s JOIN sets p ON p.id = s.parent_id WHERE s.name = 'Blue'").fetchone()
+        self.assertEqual(row[0], parent_uid)
+        self.laptop_conn.execute("UPDATE sets SET parent_id = NULL, updated_at = '3000' WHERE name = 'Blue'")
+        transfer.merge_set_heads(self.conn, transfer.list_set_heads(self.laptop_conn), update=True)
+        self.assertIsNone(self.conn.execute("SELECT parent_id FROM sets WHERE name = 'Blue'").fetchone()[0])
+
     def test_a_locally_newer_rename_is_kept(self):
         self.laptop_conn.execute("UPDATE sets SET name = 'Prints', updated_at = '2998-01-01T00:00:00'")
         self.conn.execute("UPDATE sets SET name = 'Mine', updated_at = '2999-01-01T00:00:00'")

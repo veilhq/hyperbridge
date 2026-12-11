@@ -154,6 +154,64 @@ class SetTests(LibraryOpsCase):
         self.assertEqual(library.get_entry(entry)["sets"], [{"id": target, "name": "S"}])
 
 
+class SubsetTests(LibraryOpsCase):
+    def family(self):
+        parent = sets.create_set("Posters")["set"]["id"]
+        return parent, sets.create_set("Blue", parent_id=parent)["set"]["id"], sets.create_set("Red", parent_id=parent)["set"]["id"]
+
+    def test_subsets_go_one_level_deep_under_a_real_set(self):
+        parent, blue, _ = self.family()
+        self.assertEqual(sets.create_set("Deep", parent_id=blue)["error"], "A subset cannot hold subsets.")
+        self.assertEqual(sets.create_set("Lost", parent_id=999)["error"], "Set not found.")
+        self.assertEqual({s["name"]: s["parent_id"] for s in sets.list_sets()}, {"Posters": None, "Blue": parent, "Red": parent})
+
+    def test_parent_counts_roll_up_and_unsorted_counts_its_own(self):
+        parent, blue, red = self.family()
+        loose, both, only_blue = self.add_entry("A"), self.add_entry("B"), self.add_entry("C")
+        sets.place_many([loose, both], parent)
+        sets.place_many([both, only_blue], blue)
+        sets.place(only_blue, red)
+        listed = {s["name"]: (s["count"], s["unsorted"]) for s in sets.list_sets()}
+        self.assertEqual(listed["Posters"], (3, 1))
+        self.assertEqual(listed["Blue"][0], 2)
+
+    def test_move_leaves_the_other_family_sets_only(self):
+        parent, blue, red = self.family()
+        other = sets.create_set("Other")["set"]["id"]
+        entry = self.add_entry()
+        for target in (parent, blue, other):
+            sets.place(entry, target)
+        self.assertEqual(sets.move_many([entry], red), 1)
+        self.assertEqual(sorted(s["id"] for s in library.get_entry(entry)["sets"]), sorted([red, other]))
+        self.assertEqual(sets.move_many([entry], parent), 1)
+        self.assertEqual(sorted(s["id"] for s in library.get_entry(entry)["sets"]), sorted([parent, other]))
+        self.assertEqual(sets.move_many([entry], 999), 0)
+
+    def test_removing_from_the_parent_removes_from_its_subsets(self):
+        parent, blue, _ = self.family()
+        entry = self.add_entry()
+        sets.place(entry, blue)
+        self.assertEqual(sets.remove_many([entry], parent), 1)
+        self.assertEqual(library.get_entry(entry)["sets"], [])
+
+    def test_deleting_the_parent_keeps_its_subsets_as_sets(self):
+        parent, blue, _ = self.family()
+        sets.delete_set(parent)
+        self.assertEqual({s["name"]: s["parent_id"] for s in sets.list_sets()}, {"Blue": None, "Red": None})
+
+    def test_listing_a_parent_rolls_up_and_unsorted_keeps_its_own(self):
+        import hyperbridge
+
+        parent, blue, _ = self.family()
+        own, nested = self.add_entry("Own"), self.add_entry("Nested")
+        sets.place(own, parent)
+        sets.place(nested, blue)
+        api = hyperbridge.HyperbridgeAPI()
+        self.assertEqual(api.list_entries(set_id=parent)["total"], 2)
+        self.assertEqual([e["id"] for e in api.list_entries(set_id=parent, unsorted=True)["entries"]], [own])
+        self.assertEqual(api.list_entries(set_id=blue)["total"], 1)
+
+
 class SaveFilesTests(LibraryOpsCase):
     def test_asset_file_names_after_title_and_position(self):
         entry = self.add_entry("My Poster!")

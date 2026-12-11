@@ -8,7 +8,7 @@
       return;
     }
     if (state.query || state.tag || state.color) emptyEl.textContent = "No matches.";
-    else emptyEl.textContent = state.unsorted ? "Every entry is in a set." : "No entries.";
+    else emptyEl.textContent = state.unsorted ? (state.setId ? "Every entry is in a subset." : "Every entry is in a set.") : "No entries.";
     emptyEl.hidden = false;
   }
 

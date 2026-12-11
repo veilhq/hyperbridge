@@ -82,6 +82,15 @@ function initSets() {
   $("#set-head-edit").addEventListener("click", function () {
     if (selectedId !== null) startHeadEdit(selectedId);
   });
+  $("#set-head-subsets").addEventListener("click", function (event) {
+    var chip = event.target.closest("[data-subset]");
+    var root = familyRoot(selectedSet());
+    if (!chip || !root) return;
+    var key = chip.getAttribute("data-subset");
+    if (key === "new") startSubsetNew(root.id);
+    else if (key === "unsorted") openSubsetUnsorted(root.id);
+    else select(Number(key));
+  });
   $("#set-head-form").addEventListener("submit", function (event) {
     event.preventDefault();
     saveForm(event.target);

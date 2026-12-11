@@ -90,3 +90,5 @@ html.a11y-reduce-motion .sets-rail, html.a11y-reduce-motion .sets-collapse .icon
 .set-head-desc { margin: 0; max-width: 40rem; text-wrap: balance; font-family: var(--font-body); font-size: var(--fs-prose-ui); line-height: var(--lh-prose); color: var(--text-muted); }
 .set-head-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); max-width: 40rem; margin: 0; padding: 0; list-style: none; }
 .set-head-meta { margin: 0; color: var(--text-dim); }
+.set-head-subset { cursor: pointer; }
+.set-head-subset[aria-pressed="true"] { color: var(--selected); border-color: var(--selected); }

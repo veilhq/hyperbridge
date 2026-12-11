@@ -4,7 +4,7 @@ var HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 function visibleSets() {
   var needle = query.trim().toLowerCase();
-  var list = sets.filter(function (item) {
+  var list = topSets().filter(function (item) {
     return !needle || (item.name + " " + item.description + " " + (item.tags || []).join(" ")).toLowerCase().indexOf(needle) >= 0;
   });
   list.sort(function (first, second) {
@@ -77,7 +77,7 @@ function renderCards() {
   if (editing === "new") html += formHtml(null);
   else if (!searching) html += addTileHtml();
   cardsEl.innerHTML = html;
-  $("#sets-tally").textContent = list.length + " OF " + sets.length + " SETS";
+  $("#sets-tally").textContent = list.length + " OF " + topSets().length + " SETS";
   $("#sets-none").hidden = list.length > 0 || !searching;
   Array.prototype.forEach.call(document.querySelectorAll("#sets-sort [data-sort]"), function (button) {
     var active = button.getAttribute("data-sort") === sortKey;
