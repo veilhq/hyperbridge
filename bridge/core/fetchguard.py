@@ -2,6 +2,7 @@
 
 import http.client
 import ipaddress
+import re
 import socket
 import ssl
 import time
@@ -11,6 +12,8 @@ from urllib.parse import urljoin, urlsplit
 DEFAULT_UA = "Hyperbridge/1.0 (personal local tool)"
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 _CHUNK = 64 * 1024
+_CHALLENGE_BYTES = 4096
+_COOKIE_CHALLENGE = re.compile(rb'document\.cookie\s*=\s*"(\w+=\w+)[;"].*location\.reload\(\)', re.S)
 
 
 def _tls_context() -> ssl.SSLContext:
@@ -187,7 +190,9 @@ def safe_fetch(
 
     Each hop resolves the host once, requires every address to be public, and connects
     to the first validated IP (pinned). Redirects are re-validated up to max_redirects.
-    Cookies and credentials are never sent (headers adds plain request headers but refuses those). timeout is an overall deadline in seconds.
+    Cookies and credentials are never sent (headers adds plain request headers but refuses those), except that a 403
+    bot-check page which sets one cookie and reloads is answered once by repeating the request with that cookie.
+    timeout is an overall deadline in seconds.
 
     resolver: callable(host) -> list of IP strings (default: socket.getaddrinfo).
     opener: callable(scheme, host, port, ip, path, headers, timeout) -> (status, headers,
@@ -234,7 +239,13 @@ def safe_fetch(
                 if hop == max_redirects:
                     raise FetchError("too_many_redirects", f"more than {max_redirects} redirects")
                 current = urljoin(current, headers["location"])
+                request_headers.pop("Cookie", None)
                 continue
+            if status == 403 and "Cookie" not in request_headers and hop < max_redirects:
+                challenge = _COOKIE_CHALLENGE.search(_read_body(reader, _CHALLENGE_BYTES, deadline, partial=True))
+                if challenge:
+                    request_headers["Cookie"] = challenge.group(1).decode("ascii")
+                    continue
             if not 200 <= status < 300:
                 raise FetchError("http_status", f"HTTP {status}", status, headers.get("retry-after", ""))
             declared = headers.get("content-length", "")

@@ -377,15 +377,35 @@ def instagram_media(embed_bytes) -> list:
     return list(dict.fromkeys(url for url in urls if isinstance(url, str) and url.startswith("http")))
 
 
+_BEHANCE_GALLERY = re.compile(r"^/gallery/(\d+)/")
+_BEHANCE_MODULE = re.compile(r"https://mir-s3-cdn-cf\.behance\.net/project_modules/[\w-]+/[0-9a-f]{6}(\d+)\.[\w.]+")
+_BEHANCE_OWNER = re.compile(r'"owners":\[\{[^}]*?"displayName":"((?:[^"\\]|\\.)*)"')
+BEHANCE_FULL_SIZE = "max_3840_webp"
+
+
+def behance_project(text: str, base_url: str) -> tuple:
+    """Return (the project's image URLs in page order, the owner's name) for a Behance project page; empty for other pages."""
+    match = _BEHANCE_GALLERY.match(urlsplit(base_url or "").path)
+    if source_domain(base_url) != "behance.net" or not match:
+        return [], ""
+    images = [found.group(0) for found in _BEHANCE_MODULE.finditer(text) if found.group(1) == match.group(1)]
+    owner = _BEHANCE_OWNER.search(text)
+    return images, json.loads('"%s"' % owner.group(1)) if owner else ""
+
+
 def _image_key(url: str) -> str:
-    """Return a key that is the same for size variants of one image (Pinterest serves each at several widths)."""
+    """Return a key that is the same for size variants of one image (Pinterest and Behance serve each at several widths)."""
     parts = urlsplit(url)
-    if (parts.hostname or "").endswith("pinimg.com"):
+    host = parts.hostname or ""
+    if host.endswith("pinimg.com"):
         return "pinimg:" + parts.path.rsplit("/", 1)[-1].rsplit(".", 1)[0]
+    if host == "mir-s3-cdn-cf.behance.net" and parts.path.startswith("/project_modules/"):
+        return "behance:" + parts.path.rsplit("/", 1)[-1]
     return url
 
 
 _PIN_SIZE = re.compile(r"^/(?:\d+x(?:\d+)?)/")
+_BEHANCE_SIZE = re.compile(r"^/project_modules/[\w-]+/")
 _WORDPRESS_SIZE = re.compile(r"-\d{2,4}x\d{2,4}(\.[A-Za-z0-9]+)$")
 _SHOPIFY_SIZE = re.compile(r"_(?:pico|icon|thumb|small|compact|medium|large|grande|\d+x\d*)(\.[A-Za-z0-9]+)$")
 
@@ -408,6 +428,8 @@ def full_size_urls(url: str) -> list:
         found.append(parts._replace(path=_WORDPRESS_SIZE.sub(r"\1", parts.path), query="").geturl())
     elif host == "images.are.na":
         found += _arena_original(parts)
+    elif host == "mir-s3-cdn-cf.behance.net" and _BEHANCE_SIZE.match(parts.path):
+        found.append(parts._replace(path=_BEHANCE_SIZE.sub(f"/project_modules/{BEHANCE_FULL_SIZE}/", parts.path)).geturl())
     return [item for item in found if item != url]
 
 
@@ -482,9 +504,10 @@ def extract_metadata(html_bytes, base_url) -> dict:
     result["tags"] = []
     if not html_bytes:
         return result
+    text = _decode(bytes(html_bytes[:MAX_HTML_BYTES]))
     parser = _MetaParser()
     try:
-        parser.feed(_decode(bytes(html_bytes[:MAX_HTML_BYTES])))
+        parser.feed(text)
         parser.close()
     except Exception:  # noqa: BLE001 - malformed markup keeps whatever was parsed so far
         pass
@@ -535,8 +558,10 @@ def extract_metadata(html_bytes, base_url) -> dict:
         meta.get("og:image"), meta.get("og:image:url"), meta.get("twitter:image"),
         meta.get("twitter:image:src"), ld["image_url"], meta.get("link:image_src"),
     )
-    embedded = _post_media(_decode(bytes(html_bytes[:MAX_HTML_BYTES])), image)
-    candidates = [image, *embedded, *parser.images, *ld_images, meta.get("link:image_src", "")]
+    project_images, owner = behance_project(text, base_url)
+    result["creator"] = owner or result["creator"]
+    candidates = project_images or [
+        image, *_post_media(text, image), *parser.images, *ld_images, meta.get("link:image_src", "")]
     seen = set()
     for candidate in candidates:
         if not candidate:

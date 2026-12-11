@@ -20,7 +20,7 @@ CHALLENGE_MARKERS = (b"cf-chl", b"challenge-platform", b"Just a moment...", b"cf
 CHALLENGE_SCAN = 64 * 1024
 _API_HOSTS = ("api.are.na", "www.pinterest.com", "pinterest.com", "cdn.syndication.twimg.com",
               "www.instagram.com", "instagram.com")
-_IMAGE_HOSTS = ("images.are.na", "i.pinimg.com", "pbs.twimg.com")
+_IMAGE_HOSTS = ("images.are.na", "i.pinimg.com", "pbs.twimg.com", "mir-s3-cdn-cf.behance.net")
 _IMAGE_SUFFIXES = (".media.tumblr.com",)
 
 

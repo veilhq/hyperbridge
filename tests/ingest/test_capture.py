@@ -921,6 +921,23 @@ class MultiImageTests(unittest.TestCase):
             [f"{base}{name}?format=webp&name=large" for name in ("AAA", "BBB")],
         )
 
+    def test_behance_project_collects_its_own_modules_and_owner(self):
+        cdn = "https://mir-s3-cdn-cf.behance.net/"
+        html = (
+            '<meta name="author" content="Behance">'
+            '<meta property="og:image" content="%sprojects/404/aaaaaa77.crop.png">'
+            '<img src="%sproject_modules/1400/aaaaaa77.f1.png"><img src="%sproject_modules/fs_webp/aaaaaa77.f1.png">'
+            '<img src="%sproject_modules/disp/b0b0b077.f2.jpg"><img src="%sproject_modules/1400/cccccc99.other.png">'
+            '<script>{"owners":[{"id":1,"displayName":"Fedo \\u00e9","url":"x"}]}</script>'
+        ) % ((cdn,) * 5)
+        result = capture.extract_metadata(html.encode(), "https://www.behance.net/gallery/77/Some-Project")
+        self.assertEqual(result["image_urls"], [cdn + "project_modules/1400/aaaaaa77.f1.png", cdn + "project_modules/disp/b0b0b077.f2.jpg"])
+        self.assertEqual(result["creator"], "Fedo \u00e9")
+        self.assertEqual(
+            capture.full_size_urls(cdn + "project_modules/disp/b0b0b077.f2.jpg"),
+            [cdn + "project_modules/max_3840_webp/b0b0b077.f2.jpg"])
+        self.assertEqual(capture.behance_project(html, "https://www.behance.net/someone"), ([], ""))
+
     def test_caps_image_count(self):
         html = "".join(f'<meta property="og:image" content="/{i}.jpg">' for i in range(40)).encode()
         self.assertEqual(len(capture.extract_metadata(html, "https://x.example/")["image_urls"]), capture.MAX_IMAGES)

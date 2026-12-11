@@ -238,6 +238,23 @@ class HappyPathTests(unittest.TestCase):
         names = {name.lower() for name in script.opened[0]["headers"]}
         self.assertFalse(names & {"cookie", "authorization", "proxy-authorization"})
 
+    def test_cookie_challenge_is_answered_once_for_the_same_url(self):
+        challenge = (403, {}, b'<script>document.cookie = "js_check=ab12; Path=/"; window.location.reload();</script>')
+        script = Script([challenge, ok(b"page")])
+        self.assertEqual(script.fetch("https://example.com/p").body, b"page")
+        self.assertNotIn("Cookie", script.opened[0]["headers"])
+        self.assertEqual((script.opened[1]["path"], script.opened[1]["headers"]["Cookie"]), ("/p", "js_check=ab12"))
+        script = Script([challenge, challenge])
+        with self.assertRaises(FetchError) as ctx:
+            script.fetch("https://example.com/p")
+        self.assertEqual(ctx.exception.status, 403)
+
+    def test_challenge_cookie_is_not_carried_across_a_redirect(self):
+        challenge = (403, {}, b'document.cookie="k=v";location.reload()')
+        script = Script([challenge, redirect("https://other.example/"), ok()])
+        script.fetch("https://example.com/")
+        self.assertNotIn("Cookie", script.opened[2]["headers"])
+
     def test_missing_content_type(self):
         script = Script([(200, {}, b"x")])
         self.assertEqual(script.fetch("http://example.com/").content_type, "")
