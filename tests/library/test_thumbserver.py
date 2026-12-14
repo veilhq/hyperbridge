@@ -104,3 +104,30 @@ class GridAnimationTests(LibraryOpsCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class IncomingVideoTests(LibraryOpsCase):
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(thumbserver.stop)
+
+    def test_serves_an_incoming_video_to_the_page_with_cors(self):
+        from bridge.core import db
+
+        target = db.data_dir() / "assets" / thumbserver.INCOMING / "clip.mp4"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"fake-mp4")
+        thumbserver.start()
+        status, body, headers = fetch(thumbserver.url_for("assets/incoming/clip.mp4"))
+        self.assertEqual((status, body, headers["Content-Type"]), (200, b"fake-mp4", "video/mp4"))
+        self.assertEqual(headers["Access-Control-Allow-Origin"], "*")
+
+    def test_refuses_videos_outside_the_incoming_folder(self):
+        from bridge.core import db
+
+        target = db.data_dir() / "assets" / "clip.mp4"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"fake-mp4")
+        base = thumbserver.start()
+        self.assertIsNone(thumbserver.url_for("assets/clip.mp4"))
+        self.assertEqual(fetch(base + "assets/clip.mp4")[0], 404)

@@ -17,17 +17,20 @@
     reader.readAsDataURL(file);
   }
 
-  // Pasting an image from the clipboard adds it to the library; pasted text is left alone.
+  // Pasting an image or video from the clipboard adds it to the library; pasted text is left alone.
   function onPaste(event) {
     var lightbox = $("#lightbox");
     if (lightbox && lightbox.open) return;
     var items = event.clipboardData ? Array.prototype.slice.call(event.clipboardData.items) : [];
-    var images = items.filter(function (item) { return item.kind === "file" && item.type.indexOf("image/") === 0; });
-    if (!images.length) return;
+    var files = items.filter(function (item) {
+      return item.kind === "file" && (item.type.indexOf("image/") === 0 || item.type.indexOf("video/") === 0);
+    });
+    if (!files.length) return;
     event.preventDefault();
-    images.forEach(function (item) {
+    files.forEach(function (item) {
       var file = item.getAsFile();
-      if (file) addPastedImage(file);
+      if (file && isVideoFile(file)) addVideoFile(file);
+      else if (file) addPastedImage(file);
     });
   }
 
@@ -43,6 +46,12 @@
     showError("");
     if (finding && bridge.discover_images) {
       discoverPage(url);
+      return;
+    }
+    if (isVideoLink(url)) {
+      urlInput.value = "";
+      document.dispatchEvent(new CustomEvent("hyperbridge:capture-close"));
+      addVideoLink(url);
       return;
     }
     submitBtn.disabled = true;

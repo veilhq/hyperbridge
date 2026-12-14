@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from urllib.parse import unquote, urlsplit
 
 import webview
 
@@ -53,6 +54,7 @@ from bridge.ingest import similar  # noqa: E402
 from bridge.ingest import sources  # noqa: E402
 from bridge.ingest import pinterest  # noqa: E402
 from bridge.ingest import trail  # noqa: E402
+from bridge.ingest import video  # noqa: E402
 from bridge.library import boards  # noqa: E402
 from bridge.library import colors  # noqa: E402
 from bridge.library import creators  # noqa: E402
@@ -1005,12 +1007,60 @@ class HyperbridgeAPI:
             conn.close()
         return {"ok": True, "entry_id": result["entry_id"]}
 
+    def begin_video(self, name: str = "") -> dict:
+        """Open a clip for a dropped or pasted video the page is decoding into frames."""
+        return {"ok": True, "clip_id": video.begin(name)}
+
+    def fetch_video(self, url: str) -> dict:
+        """Download a video link and open a clip for it; returns the clip id and the URL the page decodes from."""
+        link = str(url or "").strip()
+        try:
+            relative = video.fetch_to_incoming(link)
+        except Exception as err:  # noqa: BLE001 - any fetch failure is reported to the page
+            logger.info("fetch_video failed: %s", err)
+            return {"ok": False, "error": capture.failure_reason(capture.error_text(err)) or "Could not download that video."}
+        address = thumbserver.url_for(relative)
+        if not address:
+            (db.data_dir() / relative).unlink(missing_ok=True)
+            return {"ok": False, "error": "Could not open that video."}
+        name = unquote(urlsplit(link).path.rsplit("/", 1)[-1])
+        return {"ok": True, "clip_id": video.begin(name, link, relative), "url": address}
+
+    def add_video_frames(self, clip_id: str, frames: list) -> dict:
+        """Add a batch of frames (base64 image data) to an open clip."""
+        try:
+            bodies = [base64.b64decode(str(item or "").split(",", 1)[-1], validate=False) for item in frames or []]
+            return {"ok": True, "frames": video.add_frames(str(clip_id), bodies)}
+        except Exception as err:  # noqa: BLE001 - the page cancels the clip on any failure
+            logger.info("add_video_frames failed: %s", err)
+            video.cancel(str(clip_id))
+            return {"ok": False, "error": "The video is too long or too large to save."}
+
+    def finish_video(self, clip_id: str, durations: list) -> dict:
+        """Encode an open clip as an animated webp entry."""
+        conn = db.connect()
+        try:
+            result = video.finish(conn, str(clip_id), [int(value) for value in durations or []])
+            return {"ok": True, "entry_id": result["entry_id"]}
+        except Exception as err:  # noqa: BLE001 - any failure is reported to the page
+            logger.warning("finish_video failed: %s", err)
+            return {"ok": False, "error": "Could not save that video."}
+        finally:
+            conn.close()
+
+    def cancel_video(self, clip_id: str) -> dict:
+        """Close an open clip without saving it."""
+        video.cancel(str(clip_id))
+        return {"ok": True}
+
     def add_image_paths(self, paths: list) -> dict:
-        """Create an entry for each image file path; non-images are skipped and counted."""
+        """Create an entry for each image file path; non-images are skipped and counted, and videos are left to the page."""
         added = skipped = 0
         conn = db.connect()
         try:
             for path in paths or []:
+                if video.video_suffix(path):
+                    continue
                 try:
                     capture.add_image_file(conn, path)
                     added += 1
@@ -1101,6 +1151,7 @@ def main():
     conn.close()
     capture.Worker(screenshotter=screenshot.capture_page).start()
     thumbserver.start()
+    video.clear_incoming()
     threading.Thread(target=_run_backfills, daemon=True).start()
 
     api = HyperbridgeAPI()

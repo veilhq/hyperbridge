@@ -38,6 +38,7 @@
     $("#dock-find").addEventListener("click", function () { setFinding(!finding); });
     document.addEventListener("hyperbridge:tag", function (event) { setTag(event.detail.tag); });
     document.addEventListener("paste", onPaste);
+    document.addEventListener("drop", onVideoDrop);
     document.addEventListener("hyperbridge:dropped", function (event) {
       var result = event.detail || {};
       if (result.added) toast("success", result.added > 1 ? "Added " + result.added + " images." : "Added image.");

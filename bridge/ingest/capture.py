@@ -27,6 +27,9 @@ MAX_IMAGES = 20
 IMAGE_FETCH_WORKERS = 4
 MAX_TITLE = 100
 MAX_ATTEMPTS = 3
+MAX_FILE_BYTES = 150 * 1024 * 1024  # largest image or video saved from a link, a drop or a paste
+MEDIA_TIMEOUT = 180.0  # seconds allowed to download one image or video
+GIF_WEBP_BYTES = 10 * 1024 * 1024  # animated GIFs larger than this are stored as animated webp
 RETRY_DELAYS = (30, 120)  # seconds before the second and third try of a capture that hit a passing error
 _TRACKING_PARAMS = {"fbclid", "gclid", "ref"}
 _DEFAULT_PORTS = {"http": 80, "https": 443}
@@ -455,16 +458,21 @@ def _arena_original(parts) -> list:
     return found
 
 
+def fetch_media(fetcher, url: str):
+    """Fetch an image or video with room for large animations: a higher size cap and a longer deadline than a page."""
+    return fetcher(url, max_bytes=MAX_FILE_BYTES, timeout=MEDIA_TIMEOUT)
+
+
 def _fetch_full_size(fetcher, url: str, first=None):
     """Fetch the largest copy of an image: try the full-size URLs, then url itself (first, if already fetched)."""
     for candidate in full_size_urls(url):
         try:
-            response = fetcher(candidate)
+            response = fetch_media(fetcher, candidate)
             if _is_image(response):
                 return response
         except Exception:  # noqa: BLE001 - the host may not serve that size; the listed URL still applies
             continue
-    return first if first is not None else fetcher(url)
+    return first if first is not None else fetch_media(fetcher, url)
 
 
 def shorten_title(title: str) -> str:
@@ -634,6 +642,29 @@ def _downscale(body: bytes, image_format: str, width: int, height: int):
     return (smaller, image.width, image.height) if len(smaller) < len(body) else (body, width, height)
 
 
+def gif_as_webp(body: bytes) -> tuple:
+    """Re-encode an animated GIF as animated webp one frame at a time; return (body, format), the GIF itself when that fails or is not smaller."""
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(body)) as image:
+            frames = int(getattr(image, "n_frames", 1) or 1)
+            if frames < 2:
+                return body, "GIF"
+            durations = []
+            for index in range(frames):
+                image.seek(index)
+                delay = int(image.info.get("duration", 0) or 0)
+                durations.append(delay if delay > 10 else 100)
+            image.seek(0)
+            out = io.BytesIO()
+            image.save(out, "WEBP", save_all=True, duration=durations, loop=0, background=(0, 0, 0, 0), quality=85, method=4)
+    except (OSError, ValueError, MemoryError):
+        return body, "GIF"
+    converted = out.getvalue()
+    return (converted, "WEBP") if len(converted) < len(body) else (body, "GIF")
+
+
 def image_facts(body: bytes) -> tuple:
     """Return (frame count, total animation milliseconds or None for a still, 1 when the first frame has see-through pixels else 0)."""
     from PIL import Image
@@ -645,6 +676,8 @@ def image_facts(body: bytes) -> tuple:
             duration = 0
             for index in range(frames):
                 image.seek(index)
+                if image.format == "WEBP":
+                    image.load()  # webp reports a frame's duration only once the frame is loaded
                 duration += int(image.info.get("duration", 0) or 0)
             image.seek(0)
         alpha = 0
@@ -765,6 +798,8 @@ def refresh_animated_thumbnails(conn) -> int:
 def _store_image(conn, entry, body: bytes, position: int = 0, source_url: str = "") -> None:
     """Validate an image and store it at a position with the URL it came from; position 0 also gets the grid thumbnail."""
     image_format, width, height = _open_image(body)
+    if image_format == "GIF" and len(body) > GIF_WEBP_BYTES:
+        body, image_format = gif_as_webp(body)
     if prefs.get("downscale_originals"):
         body, width, height = _downscale(body, image_format, width, height)
     uid = entry["uid"]
@@ -795,6 +830,11 @@ def _store_image(conn, entry, body: bytes, position: int = 0, source_url: str = 
 def _is_image(response) -> bool:
     """Return True when a fetch response declares an image content type."""
     return str(getattr(response, "content_type", "") or "").lower().startswith("image/")
+
+
+def is_video(response) -> bool:
+    """Return True when a fetch response declares a video content type."""
+    return str(getattr(response, "content_type", "") or "").lower().startswith("video/")
 
 
 def _apply_metadata(conn, entry, values: dict, stamp: str) -> None:
@@ -853,7 +893,14 @@ def _capture_entry(conn, entry, fetcher, screenshotter=None) -> list:
         values["image_urls"] = post["images"][:MAX_IMAGES]
         values["image_url"] = values["image_urls"][0] if values["image_urls"] else ""
     else:
-        response = fetcher(url)
+        try:
+            response = fetcher(url)
+        except Exception as exc:  # noqa: BLE001 - only a body past the page cap is fetched again
+            if getattr(exc, "reason", "") != "too_large":
+                raise
+            response = fetch_media(fetcher, url)
+        if is_video(response):
+            raise CaptureError("Video links are saved from the capture box")
         if _is_image(response):
             response = _fetch_full_size(fetcher, url, response)
             name = unquote(urlsplit(response.final_url or url).path.rsplit("/", 1)[-1])
@@ -938,7 +985,6 @@ def _fetch_images(fetcher, urls):
 
 
 _IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
-MAX_FILE_BYTES = 50_000_000
 
 
 def _text(value) -> str:
@@ -1142,6 +1188,7 @@ _FAILURE_TEXT = (
     (re.compile(r"\[blocked_address\]|\[scheme\]|blocked address"), "That address is not allowed."),
     (re.compile(r"pixel limit|not a usable image|did not return an image"), "The image could not be read."),
     (re.compile(r"No preview image could be fetched"), "None of the page's images could be fetched."),
+    (re.compile(r"Video links are saved"), "Video links are saved by pasting them in the capture box."),
 )
 
 

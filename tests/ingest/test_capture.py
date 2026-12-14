@@ -977,3 +977,89 @@ class AnimatedThumbnailTests(LibraryCase):
         self.assertEqual(capture.refresh_animated_thumbnails(self.conn), 1)
         self.assertTrue(capture.has_animation(target))
         self.assertEqual(capture.refresh_animated_thumbnails(self.conn), 0)
+
+
+class LargeGifTests(LibraryCase):
+    def setUp(self):
+        super().setUp()
+        original = capture.GIF_WEBP_BYTES
+        capture.GIF_WEBP_BYTES = 1000
+        self.addCleanup(setattr, capture, "GIF_WEBP_BYTES", original)
+
+    def original(self, entry_id):
+        return self.conn.execute(
+            "SELECT path, frames, duration_ms FROM assets WHERE entry_id = ? AND kind = 'original'", (entry_id,)).fetchone()
+
+    def test_a_gif_over_the_threshold_is_stored_as_animated_webp_with_its_timing(self):
+        from PIL import Image
+
+        result = capture.add_image(self.conn, animated_gif_bytes(), "spin.gif")
+        row = self.original(result["entry_id"])
+        self.assertTrue(row["path"].endswith(".webp"))
+        self.assertEqual((row["frames"], row["duration_ms"]), (3, 240))
+        with Image.open(db.data_dir() / row["path"]) as stored:
+            self.assertTrue(stored.is_animated)
+            self.assertEqual(stored.size, (600, 400))
+
+    def test_a_gif_under_the_threshold_stays_a_gif(self):
+        capture.GIF_WEBP_BYTES = 10 ** 9
+        result = capture.add_image(self.conn, animated_gif_bytes(), "spin.gif")
+        self.assertTrue(self.original(result["entry_id"])["path"].endswith(".gif"))
+
+    def test_zero_frame_delays_play_at_the_browser_default(self):
+        from PIL import Image
+
+        frames = [Image.effect_noise((200, 200), sigma) for sigma in (40, 80)]
+        buffer = io.BytesIO()
+        frames[0].save(buffer, "GIF", save_all=True, append_images=frames[1:], duration=0, loop=0)
+        body, image_format = capture.gif_as_webp(buffer.getvalue())
+        self.assertEqual(image_format, "WEBP")
+        self.assertEqual(capture.image_facts(body)[1], 200)
+
+    def test_a_still_gif_is_left_alone(self):
+        still = png_bytes(40, 40, fmt="GIF")
+        self.assertEqual(capture.gif_as_webp(still), (still, "GIF"))
+
+
+class MediaFetchTests(LibraryCase):
+    def run_job(self, url, fetcher):
+        job_id = self.conn.execute("SELECT id FROM jobs WHERE entry_id = ?", (capture.add_link(self.conn, url)["entry_id"],)).fetchone()[0]
+        capture.run_capture(self.conn, job_id, fetcher)
+        return self.conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+
+    def test_a_link_past_the_page_cap_is_fetched_again_with_the_media_limits(self):
+        from bridge.core.fetchguard import FetchError
+
+        url = "https://example.com/big.gif"
+        limits = []
+
+        def fetcher(target, **kwargs):
+            limits.append(kwargs.get("max_bytes"))
+            if not kwargs:
+                raise FetchError("too_large", "body exceeds 10485760 bytes")
+            return reply(target, animated_gif_bytes((40, 40)), "image/gif")
+
+        job = self.run_job(url, fetcher)
+        self.assertEqual(job["state"], "done")
+        self.assertEqual(limits, [None, capture.MAX_FILE_BYTES])
+
+    def test_listed_images_are_fetched_with_the_media_limits(self):
+        seen = {}
+
+        def fetcher(target, **kwargs):
+            seen[target] = kwargs
+            if target == PAGE_URL:
+                return reply(PAGE_URL, SAMPLE_HTML, "text/html")
+            return reply(target, png_bytes(), "image/png")
+
+        self.assertEqual(self.run_job(PAGE_URL, fetcher)["state"], "done")
+        self.assertEqual(seen[IMAGE_URL], {"max_bytes": capture.MAX_FILE_BYTES, "timeout": capture.MEDIA_TIMEOUT})
+
+    def test_a_video_link_fails_without_a_screenshot(self):
+        url = "https://example.com/clip.mp4"
+        shots = []
+        job_id = self.conn.execute("SELECT id FROM jobs WHERE entry_id = ?", (capture.add_link(self.conn, url)["entry_id"],)).fetchone()[0]
+        capture.run_capture(self.conn, job_id, FakeFetcher({url: reply(url, b"\x00\x00\x00 ftypisom", "video/mp4")}), shots.append)
+        job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+        self.assertEqual((job["state"], shots), ("failed", []))
+        self.assertEqual(capture.failure_reason(job["error"]), "Video links are saved by pasting them in the capture box.")

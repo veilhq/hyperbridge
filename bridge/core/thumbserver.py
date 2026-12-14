@@ -12,17 +12,28 @@ from bridge.core import db
 
 logger = logging.getLogger("hyperbridge")
 IMAGE_TYPES = {".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".gif": "image/gif"}
+VIDEO_TYPES = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".ogv": "video/ogg"}
+INCOMING = "incoming"  # assets subfolder holding downloaded videos while the page decodes them
 _state: dict = {"server": None, "base": None, "token": None}
 
 
+def _content_type(relative: str) -> str | None:
+    """Return the served type of a relative path: any image, or a video only inside the incoming folder."""
+    suffix = Path(relative).suffix.lower()
+    if suffix in IMAGE_TYPES:
+        return IMAGE_TYPES[suffix]
+    parts = Path(relative).parts
+    return VIDEO_TYPES.get(suffix) if parts[:2] == ("assets", INCOMING) else None
+
+
 def _resolve(relative: str) -> Path | None:
-    """Return the stored image a relative path names, or None unless it is an image inside the assets folder."""
+    """Return the stored file a relative path names, or None unless it is a served type inside the assets folder."""
     root = (db.data_dir() / "assets").resolve()
     try:
         target = (db.data_dir() / relative).resolve()
     except (OSError, ValueError):
         return None
-    if root not in target.parents or target.suffix.lower() not in IMAGE_TYPES or not target.is_file():
+    if root not in target.parents or _content_type(relative) is None or not target.is_file():
         return None
     return target
 
@@ -33,7 +44,8 @@ class _Handler(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802 - http.server naming
         parts = unquote(urlsplit(self.path).path).lstrip("/").split("/", 1)
-        target = _resolve(parts[1]) if len(parts) == 2 and secrets.compare_digest(parts[0], _state["token"] or "") else None
+        relative = parts[1] if len(parts) == 2 else ""
+        target = _resolve(relative) if relative and secrets.compare_digest(parts[0], _state["token"] or "") else None
         if target is None:
             self.send_error(404)
             return
@@ -45,8 +57,9 @@ class _Handler(http.server.BaseHTTPRequestHandler):
             self.end_headers()
             return
         self.send_response(200)
-        self.send_header("Content-Type", IMAGE_TYPES[target.suffix.lower()])
+        self.send_header("Content-Type", _content_type(relative))
         self.send_header("Content-Length", str(stat.st_size))
+        self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("ETag", etag)
         self.send_header("Cache-Control", "private, max-age=31536000, immutable")
         self.end_headers()
@@ -81,9 +94,9 @@ def stop() -> None:
 
 
 def url_for(relative: str) -> str | None:
-    """Return the URL serving a stored image, versioned by its modified time; None when the server is off or the file is missing."""
+    """Return the URL serving a stored image or incoming video, versioned by its modified time; None when the server is off or the file is missing."""
     base = _state["base"]
-    if not base or Path(relative).suffix.lower() not in IMAGE_TYPES:
+    if not base or _content_type(relative) is None:
         return None
     try:
         stamp = (db.data_dir() / relative).stat().st_mtime_ns
