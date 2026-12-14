@@ -61,6 +61,18 @@ class PrefsTests(LibraryCase):
         self.assertEqual(values["library_group"], "year")
         self.assertEqual(values["library_columns"], 0)
 
+    def test_screensaver_defaults_validate_and_reach_the_view(self):
+        self.assertEqual(prefs.view_defaults()["screensaver_idle"], 10)
+        self.assertTrue(prefs.view_defaults()["screensaver_mirror"])
+        prefs.set("screensaver_idle", 0)
+        prefs.set("screensaver_base", "grey")
+        prefs.set("screensaver_mirror", False)
+        for key, value in (("screensaver_idle", 7), ("screensaver_hue", "green"), ("screensaver_base", 1)):
+            with self.assertRaises(ValueError):
+                prefs.set(key, value)
+        values = prefs.view_defaults()
+        self.assertEqual((values["screensaver_idle"], values["screensaver_base"], values["screensaver_mirror"]), (0, "grey", False))
+
     def test_view_defaults_leave_out_storage_preferences(self):
         self.assertNotIn("downscale_originals", prefs.view_defaults())
         self.assertEqual(set(prefs.view_defaults()), set(prefs.VIEW_DEFAULTS))

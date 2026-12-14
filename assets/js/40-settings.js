@@ -26,11 +26,11 @@
   }
 
   function buildRow(source) {
-    var row = makeEl("div", "settings-source");
+    var row = makeEl("div", "settings-row");
     if (!source.available) row.setAttribute("data-unavailable", "true");
-    var text = makeEl("span", "settings-source-text");
-    text.appendChild(makeEl("span", "settings-source-name", source.name));
-    text.appendChild(makeEl("span", "settings-source-desc", source.description));
+    var text = makeEl("span", "settings-row-text");
+    text.appendChild(makeEl("span", "settings-row-name", source.name));
+    text.appendChild(makeEl("span", "settings-row-desc", source.description));
     var chip = makeEl("span", "status-chip status-chip-outlined-muted", ACCESS_LABELS[source.access] || "");
     row.appendChild(text);
     row.appendChild(chip);
@@ -87,12 +87,12 @@
     var more = $("#follow-more");
     more.hidden = found.length <= followShown;
     more.textContent = "Show more (" + (found.length - followShown) + " left)";
-    if (followed.length && !found.length) followList.appendChild(makeEl("span", "settings-source-desc", "No followed sources match."));
+    if (followed.length && !found.length) followList.appendChild(makeEl("span", "settings-row-desc", "No followed sources match."));
     found.slice(0, followShown).forEach(function (item) {
-      var row = makeEl("div", "settings-source");
-      var text = makeEl("span", "settings-source-text");
-      text.appendChild(makeEl("span", "settings-source-name", item.label || item.url));
-      text.appendChild(makeEl("span", "settings-source-desc", item.url));
+      var row = makeEl("div", "settings-row");
+      var text = makeEl("span", "settings-row-text");
+      text.appendChild(makeEl("span", "settings-row-name", item.label || item.url));
+      text.appendChild(makeEl("span", "settings-row-desc", item.url));
       var remove = makeEl("button", "action-button action-button-ghost", "Remove");
       remove.type = "button";
       remove.setAttribute("aria-label", "Stop following " + (item.label || item.url));
@@ -213,7 +213,14 @@
     { panel: "#defaults-discover", key: "discover_offer_keeps", name: "Offer to follow after", desc: "Images saved from a new source before Discover asks whether to follow it.",
       options: [[2, "2"], [3, "3"], [5, "5"]] },
     { panel: "#defaults-discover", key: "discover_drop_skips", name: "Drop a new source after", desc: "Images dismissed from a new source, with none saved, before it stops appearing.",
-      options: [[5, "5"], [8, "8"], [12, "12"]] }
+      options: [[5, "5"], [8, "8"], [12, "12"]] },
+    { panel: "#defaults-screensaver", key: "screensaver_idle", name: "Start after", desc: "Minutes without input before Glyph Chase starts.",
+      options: [[0, "Off"], [5, "5"], [10, "10"], [30, "30"]] },
+    { panel: "#defaults-screensaver", key: "screensaver_hue", name: "Hue", desc: "Cycle between blue and red, or hold one.",
+      options: [["morph", "Cycle"], ["blue", "Blue"], ["red", "Red"]] },
+    { panel: "#defaults-screensaver", key: "screensaver_base", name: "Base", desc: "The field under the glyphs: the era's hue, black, or grey.",
+      options: [["color", "Color"], ["black", "Black"], ["grey", "Grey"]] },
+    { panel: "#defaults-screensaver", key: "screensaver_mirror", name: "Mirror", desc: "Reflect the left half across the vertical centerline." }
   ];
   var defaults = null;
   var defaultControls = {};
@@ -250,6 +257,7 @@
     Promise.resolve(bridge.set_default(key, value)).then(function (result) {
       if (!result || !result.ok) { revert(result && result.error); return; }
       defaults = result.defaults;
+      document.dispatchEvent(new CustomEvent("hyperbridge:defaults", { detail: defaults }));
     }).catch(function () { revert(); }).then(function () {
       control.removeAttribute("aria-busy");
       paintDefaults();
@@ -259,11 +267,11 @@
   // Builds one row per default: a segmented control for a choice, a switch for on or off.
   function buildDefaults() {
     DEFAULT_FIELDS.forEach(function (field) {
-      var row = makeEl("div", "settings-source");
-      var text = makeEl("span", "settings-source-text");
-      var name = makeEl("span", "settings-source-name", field.name);
+      var row = makeEl("div", "settings-row");
+      var text = makeEl("span", "settings-row-text");
+      var name = makeEl("span", "settings-row-name", field.name);
       name.id = "default-" + field.key + "-name";
-      var desc = makeEl("span", "settings-source-desc", field.desc);
+      var desc = makeEl("span", "settings-row-desc", field.desc);
       desc.id = "default-" + field.key + "-desc";
       text.appendChild(name);
       text.appendChild(desc);
@@ -407,7 +415,7 @@
 
     function row(machine) {
       var item = document.createElement("div");
-      item.className = "settings-source";
+      item.className = "settings-row";
       item.setAttribute("data-machine", machine.id);
       item.classList.add("settings-machine");
       var kind = MACHINE_ICONS[machine.kind] ? machine.kind : "computer";
@@ -419,12 +427,12 @@
       icon.innerHTML = '<svg class="icon-glyph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + MACHINE_ICONS[kind] + "</svg>";
       item.appendChild(icon);
       var text = document.createElement("span");
-      text.className = "settings-source-text";
+      text.className = "settings-row-text";
       var name = document.createElement("span");
-      name.className = "settings-source-name";
+      name.className = "settings-row-name";
       name.textContent = machine.name;
       var desc = document.createElement("span");
-      desc.className = "settings-source-desc";
+      desc.className = "settings-row-desc";
       desc.textContent = machine.paired ? (machine.online ? "Paired, on the network." : "Paired, not seen right now.") : "Showing a pairing code. Enter it to pair.";
       text.appendChild(name);
       text.appendChild(desc);

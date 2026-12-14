@@ -77,7 +77,7 @@
   }
 
   function buildRow(item) {
-    var row = makeEl("div", "settings-source");
+    var row = makeEl("div", "settings-row");
     if (renaming === item.name) {
       var input = makeEl("input", "form-input");
       input.value = item.name;
@@ -134,7 +134,7 @@
     if (!tags.length) note = "No tags yet.";
     else if (!found.length) note = "No tags match. Press Enter to add it.";
     else if (found.length > SHOWN) note = (found.length - SHOWN) + " more. Filter to narrow the list.";
-    if (note) listEl.appendChild(makeEl("span", "settings-source-desc", note));
+    if (note) listEl.appendChild(makeEl("span", "settings-row-desc", note));
     sortEl.textContent = byName ? "A to Z" : "Most used";
     var typed = filterEl.value.trim();
     $("#tags-add").disabled = !typed || exists(typed);

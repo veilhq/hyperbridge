@@ -1,25 +1,13 @@
 /* === Hyperbridge: settings view === */
 .settings-view[hidden] { display: none; }
 #library[data-settings] > :not(.settings-view):not(.library-sentinel) { display: none; }
-/* Isolated so the sticky tabs rise above the panels' positioned controls but stay below the sidebar drawer. */
-.settings-view { padding-bottom: calc(var(--space-6) * 2); isolation: isolate; }
-/* The library pads its top by --space-5, so stick that far above 0 to reach the scrollport edge. */
-.settings-tabs { position: sticky; top: calc(var(--space-5) * -1); z-index: var(--z-topbar); justify-content: center; padding: var(--space-2) var(--space-4) 0; background: var(--bg); }
-.settings-tab { padding: var(--space-2) var(--space-6); font-family: var(--font); font-size: var(--fs-mono); letter-spacing: var(--track-label); cursor: pointer; }
-.settings-tab-panel[hidden] { display: none; }
-.settings-panel { display: flex; flex-direction: column; gap: var(--space-2); max-width: 56rem; margin: var(--space-4) auto 0; padding: var(--space-4); background: var(--bg-card); border: var(--border-hair) solid var(--border); border-radius: var(--radius); }
-.settings-panel-head { display: flex; flex-direction: column; gap: var(--space-1); padding-bottom: var(--space-2); }
-.settings-subhead { margin: 0; font-family: var(--font-body); font-size: var(--fs-prose-lg); font-weight: var(--fw-semibold); color: var(--text-bright); }
-.settings-list, .settings-followed { display: flex; flex-direction: column; }
-.settings-source { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: var(--border-hair) solid var(--border); }
-.settings-source[data-unavailable] { color: var(--text-dim); }
-.settings-source-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.settings-source-name { font-family: var(--font-body); font-size: var(--fs-prose-ui); color: var(--text-bright); }
-.settings-source[data-unavailable] .settings-source-name { color: var(--text-muted); }
-.settings-source-desc { font-family: var(--font-body); font-size: var(--fs-prose-sm); line-height: var(--lh-ui); color: var(--text-muted); }
-.settings-source-stack { grid-template-columns: 1fr; }
-.settings-share-info { font-family: var(--font); font-size: var(--fs-mono); color: var(--text-bright); overflow-wrap: anywhere; }
-.settings-share-info[hidden], .settings-source [hidden] { display: none; }
+/* Isolated so the sticky tabs rise above the panels' positioned controls but stay below the sidebar drawer;
+   the tabs stick --space-5 above 0 because the library pads its top by that much. */
+.settings-view { --settings-width: 56rem; --settings-tabs-top: calc(var(--space-5) * -1); padding-bottom: calc(var(--space-6) * 2); isolation: isolate; }
+.settings-followed { display: flex; flex-direction: column; }
+.settings-row[data-unavailable] { color: var(--text-dim); }
+.settings-row[data-unavailable] .settings-row-name { color: var(--text-muted); }
+.settings-share-info[hidden], .settings-row [hidden] { display: none; }
 .settings-follow-form { display: flex; gap: var(--space-2); }
 .settings-follow-form .form-input { flex: 1; min-width: 0; }
 .settings-follow-form .settings-code { flex: 0 0 6rem; }
@@ -28,18 +16,18 @@
 .settings-machine { grid-template-columns: auto 1fr auto auto; }
 .settings-machine-icon { display: inline-flex; color: var(--text-dim); transition: color var(--motion-base) var(--ease); }
 .settings-machine-icon[data-online="true"] { color: var(--live); }
-.settings-followed .settings-source { grid-template-columns: 1fr auto auto; }
+.settings-followed .settings-row { grid-template-columns: 1fr auto auto; }
 .settings-followed-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); column-gap: var(--space-4); }
-.settings-followed-grid .settings-source { padding: var(--space-2) 0; }
-.settings-followed-grid .settings-source-name, .settings-followed-grid .settings-source-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.settings-followed-grid .settings-row { padding: var(--space-2) 0; }
+.settings-followed-grid .settings-row-name, .settings-followed-grid .settings-row-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-follow-tools { display: flex; flex-direction: column; gap: var(--space-2); padding-bottom: var(--space-2); }
 .settings-follow-kinds { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .settings-follow-kinds .nav-tab { padding: var(--space-1) var(--space-3); font-family: var(--font); font-size: var(--fs-mono); letter-spacing: var(--track-label); cursor: pointer; }
 .settings-follow-tools[hidden], #follow-more[hidden] { display: none; }
-.settings-tags .settings-source { grid-template-columns: 1fr auto auto auto; }
+.settings-tags .settings-row { grid-template-columns: 1fr auto auto auto; }
 .settings-tag-name { justify-self: start; max-width: 100%; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font); font-size: var(--fs-mono); color: var(--text-bright); background: none; border: 0; cursor: pointer; transition: color var(--motion-base) var(--ease); }
 .settings-tag-name:hover { color: var(--interactive); }
-.settings-tags .settings-source-desc { padding-top: var(--space-2); }
+.settings-tags .settings-row-desc { padding-top: var(--space-2); }
 #sets-settings[data-active] { color: var(--interactive); }
 .sync-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; color: var(--live); background: var(--scrim-soft); -webkit-backdrop-filter: blur(var(--space-2)); backdrop-filter: blur(var(--space-2)); box-shadow: inset 0 0 var(--space-6) var(--space-2) var(--live-wash), inset 0 0 0 var(--border-rail) var(--live); animation: syncOverlayGlow var(--period-pulse) ease-in-out infinite; transition: opacity var(--motion-slow) var(--ease), display var(--motion-slow) allow-discrete; }
 /* The overlay fades out as it fades in; display flips once the fade ends. */

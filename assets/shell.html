@@ -95,11 +95,11 @@
         <button class="action-icon set-head-exit" id="find-exit" type="button" aria-label="Back to set" data-tooltip="Back to set"><svg class="icon-glyph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
         <button class="action-icon set-head-aside" id="find-refresh" type="button" aria-label="Refresh" data-tooltip="Refresh" hidden><svg class="icon-glyph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
       </header>
-      <section class="settings-view" id="settings-view" aria-labelledby="settings-title" hidden>
-        <header class="set-head">
-          <h1 class="set-head-title" id="settings-title">Settings</h1>
-          <p class="set-head-desc">Where discovery pulls from, which sources you follow, and how your library moves between machines.</p>
-          <button class="action-icon set-head-exit" id="settings-close" type="button" aria-label="Back to library" data-tooltip="Back to library"><svg class="icon-glyph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+      <section class="settings-view settings-page" id="settings-view" aria-labelledby="settings-title" hidden>
+        <header class="settings-page-head">
+          <h1 class="settings-page-title" id="settings-title">Settings</h1>
+          <p class="settings-page-hint">Where discovery pulls from, which sources you follow, and how your library moves between machines.</p>
+          <button class="action-icon settings-page-back" id="settings-close" type="button" aria-label="Back to library" data-tooltip="Back to library"><svg class="icon-glyph" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
         </header>
         <nav class="settings-tabs tab-rail" role="tablist" aria-label="Settings sections">
           <button class="nav-tab nav-tab-folder settings-tab" id="settings-tabbtn-sources" type="button" role="tab" data-tab="sources" aria-controls="settings-tab-sources">Sources</button>
@@ -111,14 +111,14 @@
         <section class="settings-panel" aria-labelledby="sources-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="sources-title">Discovery sources</h2>
-            <p class="settings-source-desc">Choose where the discovery feed may pull images from. Everything is off until you switch it on.</p>
+            <p class="settings-row-desc">Choose where the discovery feed may pull images from. Everything is off until you switch it on.</p>
           </header>
           <div class="settings-list" id="settings-list"></div>
         </section>
         <section class="settings-panel" aria-labelledby="follow-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="follow-title">Followed sources</h2>
-            <p class="settings-source-desc">Paste an Are.na channel or user link, a public Pinterest board or section link, a Tumblr blog such as searchsystem.co, or any site with an RSS feed. The feed pulls from these on every refresh.</p>
+            <p class="settings-row-desc">Paste an Are.na channel or user link, a public Pinterest board or section link, a Tumblr blog such as searchsystem.co, or any site with an RSS feed. The feed pulls from these on every refresh.</p>
           </header>
           <form class="settings-follow-form" id="follow-form" novalidate>
             <input class="form-input" id="follow-input" placeholder="https://www.are.na/... or a Pinterest board" maxlength="300" aria-label="Are.na, Pinterest, Tumblr or site link" autocomplete="off">
@@ -137,7 +137,7 @@
         <section class="settings-panel" aria-labelledby="tags-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="tags-title">Tags</h2>
-            <p class="settings-source-desc">Your tag vocabulary. Captures only pick up a hashtag or keyword that matches a term here, so new terms come from you. Rename, merge or delete a term and the change applies to every entry that carries it, reaching your other machines on the next sync. Renaming a term to another term's name merges them.</p>
+            <p class="settings-row-desc">Your tag vocabulary. Captures only pick up a hashtag or keyword that matches a term here, so new terms come from you. Rename, merge or delete a term and the change applies to every entry that carries it, reaching your other machines on the next sync. Renaming a term to another term's name merges them.</p>
           </header>
           <div class="settings-follow-form">
             <input class="form-input" id="tags-filter" placeholder="Filter or add a tag" maxlength="40" aria-label="Filter or add a tag" autocomplete="off">
@@ -154,22 +154,22 @@
         <section class="settings-panel" aria-labelledby="transfer-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="transfer-title">Library</h2>
-            <p class="settings-source-desc">Move your library to another machine. Importing and fetching only add: entries you already have are skipped.</p>
+            <p class="settings-row-desc">Move your library to another machine. Importing and fetching only add: entries you already have are skipped.</p>
           </header>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Sync with your other machines</span>
-              <span class="settings-source-desc">Pair two machines once, then one click sends and fetches new entries both ways. Both must be open on the same network. Traffic is not encrypted, so use a network you trust.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Sync with your other machines</span>
+              <span class="settings-row-desc">Pair two machines once, then one click sends and fetches new entries both ways. Both must be open on the same network. Traffic is not encrypted, so use a network you trust.</span>
               <span class="settings-share-info" id="sync-info" role="status" hidden></span>
             </span>
             <button class="action-button action-button-ghost" id="sync-pair-start" type="button">Pair a new machine</button>
             <button class="action-button action-button-ghost" id="sync-pair-stop" type="button" hidden>Cancel</button>
           </div>
           <div id="sync-list"></div>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Phone capture</span>
-              <span class="settings-source-desc">Let a phone on the same network add links from its share menu. The token can only add links. Traffic is not encrypted, so use a network you trust.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Phone capture</span>
+              <span class="settings-row-desc">Let a phone on the same network add links from its share menu. The token can only add links. Traffic is not encrypted, so use a network you trust.</span>
               <span class="settings-share-info" id="phone-info" role="status" hidden></span>
             </span>
             <button class="action-button action-button-ghost" id="phone-copy-token" type="button" hidden>Copy token</button>
@@ -177,43 +177,43 @@
             <button class="action-button action-button-ghost" id="phone-create" type="button">Create phone token</button>
             <button class="action-button action-button-ghost" id="phone-off" type="button" hidden>Turn off</button>
           </div>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Browser bookmarklet</span>
-              <span class="settings-source-desc">Save the page you are viewing from any browser on this computer. Make a bookmark and paste the bookmarklet as its address. It can only add links.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Browser bookmarklet</span>
+              <span class="settings-row-desc">Save the page you are viewing from any browser on this computer. Make a bookmark and paste the bookmarklet as its address. It can only add links.</span>
               <span class="settings-share-info" id="browser-info" role="status" hidden></span>
             </span>
             <button class="action-button action-button-ghost" id="browser-copy" type="button" hidden>Copy bookmarklet</button>
             <button class="action-button action-button-ghost" id="browser-create" type="button">Create bookmarklet</button>
             <button class="action-button action-button-ghost" id="browser-off" type="button" hidden>Turn off</button>
           </div>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Export to a file</span>
-              <span class="settings-source-desc">Images, tags, sets and followed sources in one zip.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Export to a file</span>
+              <span class="settings-row-desc">Images, tags, sets and followed sources in one zip.</span>
             </span>
             <button class="action-button action-button-ghost" id="library-export" type="button">Export</button>
           </div>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Import from a file</span>
-              <span class="settings-source-desc">Merge a zip exported from another machine.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Import from a file</span>
+              <span class="settings-row-desc">Merge a zip exported from another machine.</span>
             </span>
             <button class="action-button action-button-ghost" id="library-import" type="button">Import</button>
           </div>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Share on your network</span>
-              <span class="settings-source-desc">Open a five-minute share so another machine can fetch your new entries. Traffic is not encrypted, so use a network you trust.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Share on your network</span>
+              <span class="settings-row-desc">Open a five-minute share so another machine can fetch your new entries. Traffic is not encrypted, so use a network you trust.</span>
               <span class="settings-share-info" id="share-info" role="status" hidden></span>
             </span>
             <button class="action-button action-button-ghost" id="share-start" type="button">Share</button>
             <button class="action-button action-button-ghost" id="share-stop" type="button" hidden>Stop</button>
           </div>
-          <div class="settings-source settings-source-stack">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Fetch from another machine</span>
-              <span class="settings-source-desc">Enter the address and code shown there.</span>
+          <div class="settings-row settings-row-stack">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Fetch from another machine</span>
+              <span class="settings-row-desc">Enter the address and code shown there.</span>
             </span>
             <form class="settings-follow-form" id="fetch-form" autocomplete="off">
               <input class="form-input" id="fetch-address" type="text" placeholder="192.168.1.20:51234" aria-label="Address of the sharing machine">
@@ -225,19 +225,19 @@
         <section class="settings-panel" aria-labelledby="storage-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="storage-title">Storage</h2>
-            <p class="settings-source-desc">What the library takes up on this machine. Nothing here is synced.</p>
+            <p class="settings-row-desc">What the library takes up on this machine. Nothing here is synced.</p>
           </header>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">On disk</span>
-              <span class="settings-source-desc" id="storage-breakdown">Counting...</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">On disk</span>
+              <span class="settings-row-desc" id="storage-breakdown">Counting...</span>
             </span>
             <span class="settings-share-info" id="storage-total"></span>
           </div>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name" id="downscale-name">Shrink very large images</span>
-              <span class="settings-source-desc" id="downscale-desc">New captures wider or taller than 3840 pixels are saved at that size instead. Images already in the library are left as they are.</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name" id="downscale-name">Shrink very large images</span>
+              <span class="settings-row-desc" id="downscale-desc">New captures wider or taller than 3840 pixels are saved at that size instead. Images already in the library are left as they are.</span>
             </span>
             <button class="switch" id="downscale-switch" type="button" role="switch" aria-checked="false" aria-labelledby="downscale-name" aria-describedby="downscale-desc"><span class="switch-goo"></span></button>
           </div>
@@ -245,12 +245,12 @@
         <section class="settings-panel" aria-labelledby="captures-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="captures-title">Captures</h2>
-            <p class="settings-source-desc">Links that hit a passing network error are tried again on their own, up to three times.</p>
+            <p class="settings-row-desc">Links that hit a passing network error are tried again on their own, up to three times.</p>
           </header>
-          <div class="settings-source">
-            <span class="settings-source-text">
-              <span class="settings-source-name">Failed captures</span>
-              <span class="settings-source-desc" id="failed-desc">Counting...</span>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Failed captures</span>
+              <span class="settings-row-desc" id="failed-desc">Counting...</span>
             </span>
             <button class="action-button action-button-ghost" id="failed-retry" type="button" hidden>Retry all</button>
           </div>
@@ -260,23 +260,37 @@
         <section class="settings-panel" aria-labelledby="defaults-library-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="defaults-library-title">Library</h2>
-            <p class="settings-source-desc">How the library looks each time Hyperbridge opens on this machine. Changes made while it is open last until you close it; these are where it starts again.</p>
+            <p class="settings-row-desc">How the library looks each time Hyperbridge opens on this machine. Changes made while it is open last until you close it; these are where it starts again.</p>
           </header>
           <div class="settings-list" id="defaults-library"></div>
         </section>
         <section class="settings-panel" aria-labelledby="defaults-sets-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="defaults-sets-title">Sets and viewer</h2>
-            <p class="settings-source-desc">Where the Sets view and the image viewer start. Defaults stay on this machine and are not synced.</p>
+            <p class="settings-row-desc">Where the Sets view and the image viewer start. Defaults stay on this machine and are not synced.</p>
           </header>
           <div class="settings-list" id="defaults-sets"></div>
         </section>
         <section class="settings-panel" aria-labelledby="defaults-discover-title">
           <header class="settings-panel-head">
             <h2 class="settings-subhead" id="defaults-discover-title">Discover</h2>
-            <p class="settings-source-desc">How Discover and Find similar start. Only images their source labels as AI-generated are caught.</p>
+            <p class="settings-row-desc">How Discover and Find similar start. Only images their source labels as AI-generated are caught.</p>
           </header>
           <div class="settings-list" id="defaults-discover"></div>
+        </section>
+        <section class="settings-panel" aria-labelledby="defaults-screensaver-title">
+          <header class="settings-panel-head">
+            <h2 class="settings-subhead" id="defaults-screensaver-title">Screensaver</h2>
+            <p class="settings-row-desc">Glyph Chase plays when Hyperbridge sits idle; click or press a key to dismiss it. Unlike the defaults above, these apply as soon as you change them.</p>
+          </header>
+          <div class="settings-list" id="defaults-screensaver"></div>
+          <div class="settings-row">
+            <span class="settings-row-text">
+              <span class="settings-row-name">Try it</span>
+              <span class="settings-row-desc">Start the screensaver now with the settings above. Pressing S anywhere outside a text field does the same.</span>
+            </span>
+            <button class="action-button action-button-ghost" id="screensaver-start" type="button">Start now</button>
+          </div>
         </section>
         </div>
       </section>

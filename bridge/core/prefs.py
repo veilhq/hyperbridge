@@ -17,6 +17,10 @@ DEFAULTS = {
     "discover_new_sources": "some",
     "discover_offer_keeps": 3,
     "discover_drop_skips": 8,
+    "screensaver_idle": 10,
+    "screensaver_hue": "morph",
+    "screensaver_base": "black",
+    "screensaver_mirror": True,
 }
 
 # Allowed values for preferences limited to a fixed set.
@@ -30,11 +34,16 @@ CHOICES = {
     "discover_new_sources": ("off", "few", "some", "more"),
     "discover_offer_keeps": (2, 3, 5),
     "discover_drop_skips": (5, 8, 12),
+    "screensaver_idle": (0, 5, 10, 30),
+    "screensaver_hue": ("morph", "blue", "red"),
+    "screensaver_base": ("color", "black", "grey"),
 }
 
-# Preferences the app reads at launch as the starting view; the Defaults settings tab edits them.
+# Preferences the app reads at launch; the Defaults settings tab edits them.
+# Screensaver minutes of idle (0 is off), hue, base and mirror also apply as soon as they change.
 VIEW_DEFAULTS = ("library_order", "library_group", "library_columns", "lightbox_fit", "sets_sort", "sets_rail_collapsed",
-                 "feed_ai", "discover_new_sources", "discover_offer_keeps", "discover_drop_skips")
+                 "feed_ai", "discover_new_sources", "discover_offer_keeps", "discover_drop_skips",
+                 "screensaver_idle", "screensaver_hue", "screensaver_base", "screensaver_mirror")
 
 _lock = threading.Lock()
 
