@@ -31,7 +31,7 @@ sys.path.insert(0, str(HYPERSPACE_ROOT / ".hyperkit" / "python"))
 from hyper_logging import setup_logger  # noqa: E402
 from window_chrome import apply_window_chrome  # noqa: E402
 import run_state  # noqa: E402
-from palette import GRADIENT_MAPS, build_palette_oklch  # noqa: E402
+from palette import GRADIENT_MAPS, build_palette_oklch, default_palette, resolve_theme_choice  # noqa: E402
 
 logger = setup_logger("hyperbridge")
 
@@ -176,16 +176,18 @@ class HyperbridgeAPI:
         prefs_file = HYPERVISOR_DIR / "preferences.json"
         try:
             data = json.loads(prefs_file.read_text(encoding="utf-8"))
-            gradient_map = data.get("hypervisor-gradient-map", "")
-            if data.get("hypervisor-theme-mode", "custom") == "preset" and gradient_map:
+            theme_mode, gradient_map = resolve_theme_choice(data)
+            if theme_mode == "preset" and gradient_map:
                 preset = GRADIENT_MAPS.get(gradient_map) or data.get("userGradientMaps", {}).get(gradient_map)
                 if preset:
                     return {key: preset[key] for key in ("accent", "warm", "cool", "comp")}
-            accent = data.get("hypervisor-accent", "#00ff41")
+            accent = data.get("hypervisor-accent") or default_palette()["accent"]
             mode = data.get("hypervisor-palette-mode", "split")
             return build_palette_oklch(accent, mode)
         except Exception:
-            return build_palette_oklch("#00ff41", "split")
+            palette = default_palette()
+            palette.pop("semantics")
+            return palette
 
     def get_stats(self) -> dict:
         """Return library totals, including how many entries are in no set; a fresh connection per call keeps threads independent."""
