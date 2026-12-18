@@ -23,7 +23,6 @@ import webview
 # Paths
 APP_DIR = Path(__file__).parent.resolve()
 HYPERSPACE_ROOT = APP_DIR.parent
-HYPERVISOR_DIR = HYPERSPACE_ROOT / ".hypervisor"
 ICON_FILE = APP_DIR / "assets" / "hyperbridge.ico"
 WINDOW_TITLE = "Hyperbridge"
 
@@ -31,7 +30,7 @@ sys.path.insert(0, str(HYPERSPACE_ROOT / ".hyperkit" / "python"))
 from hyper_logging import setup_logger  # noqa: E402
 from window_chrome import apply_window_chrome  # noqa: E402
 import run_state  # noqa: E402
-from palette import GRADIENT_MAPS, build_palette_oklch, default_palette, resolve_theme_choice  # noqa: E402
+import theme_prefs  # noqa: E402
 
 logger = setup_logger("hyperbridge")
 
@@ -172,22 +171,9 @@ class HyperbridgeAPI:
     """PyWebView JS bridge for Hyperbridge."""
 
     def get_accent(self) -> dict:
-        """Return the palette derived from Hypervisor's accent, preset, and palette mode."""
-        prefs_file = HYPERVISOR_DIR / "preferences.json"
-        try:
-            data = json.loads(prefs_file.read_text(encoding="utf-8"))
-            theme_mode, gradient_map = resolve_theme_choice(data)
-            if theme_mode == "preset" and gradient_map:
-                preset = GRADIENT_MAPS.get(gradient_map) or data.get("userGradientMaps", {}).get(gradient_map)
-                if preset:
-                    return {key: preset[key] for key in ("accent", "warm", "cool", "comp")}
-            accent = data.get("hypervisor-accent") or default_palette()["accent"]
-            mode = data.get("hypervisor-palette-mode", "split")
-            return build_palette_oklch(accent, mode)
-        except Exception:
-            palette = default_palette()
-            palette.pop("semantics")
-            return palette
+        """Return the four swatches of the shared ecosystem theme."""
+        palette = theme_prefs.read_palette()
+        return {key: palette[key] for key in ("accent", "warm", "cool", "comp")}
 
     def get_stats(self) -> dict:
         """Return library totals, including how many entries are in no set; a fresh connection per call keeps threads independent."""
@@ -1090,33 +1076,8 @@ class HyperbridgeAPI:
 
 
 def _start_theme_watcher(window, api):
-    """Poll Hypervisor's preferences.json and re-sync the accent when it changes."""
-    prefs_file = HYPERVISOR_DIR / "preferences.json"
-    last_mtime = prefs_file.stat().st_mtime if prefs_file.exists() else 0
-
-    def _watch():
-        nonlocal last_mtime
-        while True:
-            time.sleep(2)
-            try:
-                if not prefs_file.exists():
-                    continue
-                mtime = prefs_file.stat().st_mtime
-                if mtime != last_mtime:
-                    last_mtime = mtime
-                    payload = (
-                        json.dumps(api.get_accent())
-                        .replace("\\", "\\\\")
-                        .replace("`", "\`")
-                        .replace("${", "\${")
-                    )
-                    window.evaluate_js(
-                        f"if(window.applyAccent)window.applyAccent(JSON.parse(`{payload}`))"
-                    )
-            except Exception:
-                pass
-
-    threading.Thread(target=_watch, daemon=True).start()
+    """Re-sync the accent when the shared theme changes."""
+    theme_prefs.watch(lambda _palette: window.evaluate_js(theme_prefs.apply_js(api.get_accent())))
 
 
 def _run_backfills():
